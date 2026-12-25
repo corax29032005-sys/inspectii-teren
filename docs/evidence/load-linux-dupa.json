@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-23T10:53:30.425Z",
+  "node": "v22.24.0",
+  "cpu": "Intel(R) Xeon(R) Processor",
+  "cores": 2,
+  "seconds": 20,
+  "objective": {
+    "p95": 300,
+    "errorRate": 0.01
+  },
+  "levels": [
+    {
+      "vus": 5,
+      "rps": 243,
+      "count": 4868,
+      "p50": 18,
+      "p95": 40,
+      "errors": 0,
+      "errorRate": 0,
+      "cpuPercent": 110,
+      "rssMb": 172,
+      "meetsObjective": true,
+      "operations": {
+        "listă": {
+          "count": 2406,
+          "p50": 14,
+          "p95": 24,
+          "errors": 0
+        },
+        "date offline": {
+          "count": 225,
+          "p50": 25,
+          "p95": 36,
+          "errors": 0
+        },
+        "detaliu": {
+          "count": 1235,
+          "p50": 19,
+          "p95": 31,
+          "errors": 0
+        },
+        "sincronizare": {
+          "count": 1002,
+          "p50": 32,
+          "p95": 50,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "vus": 20,
+      "rps": 309,
+      "count": 6182,
+      "p50": 63,
+      "p95": 94,
+      "errors": 0,
+      "errorRate": 0,
+      "cpuPercent": 111,
+      "rssMb": 233,
+      "meetsObjective": true,
+      "operations": {
+        "listă": {
+          "count": 3117,
+          "p50": 50,
+          "p95": 64,
+          "errors": 0
+        },
+        "detaliu": {
+          "count": 1561,
+          "p50": 74,
+          "p95": 90,
+          "errors": 0
+        },
+        "sincronizare": {
+          "count": 1211,
+          "p50": 83,
+          "p95": 107,
+          "errors": 0
+        },
+        "date offline": {
+          "count": 293,
+          "p50": 80,
+          "p95": 96,
+          "errors": 0
+        }
+      }
+    },
+    {
+      "vus": 60,
+      "rps": 302,
+      "count": 6089,
+      "p50": 190,
+      "p95": 264,
+      "errors": 0,
+      "errorRate": 0,
+      "cpuPercent": 113,
+      "rssMb": 263,
+      "meetsObjective": true,
+      "operations": {
+        "listă": {
+          "count": 3098,
+          "p50": 161,
+          "p95": 187,
+          "errors": 0
+        },
+        "sincronizare": {
+          "count": 1218,
+          "p50": 238,
+          "p95": 279,
+          "errors": 0
+        },
+        "detaliu": {
+          "count": 1489,
+          "p50": 234,
+          "p95": 270,
+          "errors": 0
+        },
+        "date offline": {
+          "count": 284,
+          "p50": 240,
+          "p95": 275,
+          "errors": 0
+        }
+      }
+    }
+  ]
+}

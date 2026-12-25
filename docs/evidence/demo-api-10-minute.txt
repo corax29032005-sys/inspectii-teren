@@ -1,0 +1,24 @@
+
+▶ OFF 1. Inspectorul descarcă datele, apoi pierde rețeaua
+  ✓ creare, completare și trimitere puse în coadă, pe disc
+  … 10 minute offline, început la 2026-12-23T10:56:23.190Z
+  … sfârșit la 2026-12-23T11:06:23.233Z
+
+▶ OFF 2. Pagina se reîncarcă înainte de revenirea online
+  ✓ coada a supraviețuit reîncărcării
+
+▶ OFF 3. Serverul procesează, dar răspunsul se pierde; apoi serverul este oprit brusc și repornit
+  ✓ clientul nu știe dacă a reușit, deci păstrează coada
+  ✓ retransmiterea este recunoscută ca duplicat
+  ✓ o singură inspecție, trei evenimente: CREATED → DRAFT_SAVED → SUBMITTED
+
+▶ OFF 4. Conflict: aceeași întrebare, răspunsuri diferite pe telefon și pe tabletă
+  ✓ conflict pe „Stingătoarele sunt în termen?”: tabletă=false, server=true
+  ✓ inspectorul alege varianta lui și sincronizarea reușește
+
+▶ EXT. Managerul aprobă, iar registrul extern răspunde prost de trei ori
+  ✓ aprobarea răspunde imediat, fără să aștepte registrul
+  ✓ livrat la încercarea 4: timeout_after_save → error → rate_limit → ok
+  ✓ registrul are un singur raport: REG-2EC81AC5600C
+
+Toate verificările au trecut.

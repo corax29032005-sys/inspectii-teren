@@ -1,0 +1,23 @@
+{
+  "name": "inspectii-teren",
+  "version": "1.0.0",
+  "description": "Tema 7 - Inspecții de teren offline (pachete OFF + EXT)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "setup": "npm --prefix backend ci && npm --prefix frontend ci && npm run build && npm --prefix backend run setup",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend start",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix frontend run dev",
+    "seed": "npm --prefix backend run seed --",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "coverage": "npm --prefix backend run coverage && npm --prefix frontend run coverage",
+    "e2e": "npm --prefix frontend run e2e --",
+    "demo": "npm --prefix backend run demo --",
+    "load": "npm --prefix backend run load --"
+  }
+}

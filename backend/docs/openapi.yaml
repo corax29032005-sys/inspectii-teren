@@ -1,0 +1,280 @@
+openapi: 3.0.3
+info:
+  title: Inspecții de teren offline
+  version: 1.0.0
+  description: |
+    API pentru tema 7 (pachetele OFF și EXT). Autentifică-te cu `POST /auth/login`, apoi apasă **Authorize** și lipește tokenul.
+
+    Toate erorile au forma `{ "error": { "code", "message", "details" } }`.
+servers: [{ url: /api }]
+security: [{ bearer: [] }]
+tags:
+  - { name: Autentificare }
+  - { name: Inspecții }
+  - { name: Offline }
+  - { name: Registru extern }
+  - { name: Administrare }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    numericId: { name: id, in: path, required: true, schema: { type: integer } }
+    photoId: { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    device: { name: X-Device-Id, in: header, description: Identificator stabil al dispozitivului (8-64 caractere), schema: { type: string, example: telefon-ana-01 } }
+  responses:
+    Error: { description: Eroare, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Inspection: { description: Inspecția în starea curentă, content: { application/json: { schema: { $ref: '#/components/schemas/Inspection' } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: EDIT_CONFLICT }
+            message: { type: string }
+            details: {}
+    Status: { type: string, enum: [ASSIGNED, IN_PROGRESS, SUBMITTED, APPROVED, REJECTED, CANCELLED] }
+    Answer:
+      type: object
+      required: [itemId, value]
+      properties:
+        itemId: { type: integer }
+        value: { description: 'boolean, număr sau text, după tipul întrebării; null șterge răspunsul', example: true }
+        note: { type: string }
+    Item:
+      type: object
+      required: [text, type]
+      properties:
+        text: { type: string, example: Temperatura din frigider }
+        type: { type: string, enum: [BOOLEAN, NUMBER, TEXT, CHOICE] }
+        required: { type: boolean, default: true }
+        critical: { type: boolean, default: false }
+        options: { type: array, items: { type: string }, nullable: true }
+        min: { type: number, nullable: true }
+        max: { type: number, nullable: true }
+    Template:
+      type: object
+      required: [name, items]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        items: { type: array, items: { $ref: '#/components/schemas/Item' } }
+    Site:
+      type: object
+      required: [name, address, city]
+      properties: { name: { type: string }, address: { type: string }, city: { type: string } }
+    Draft:
+      type: object
+      required: [baseVersion]
+      properties:
+        baseVersion: { type: integer, description: Ultima versiune primită de la server }
+        notes: { type: string }
+        answers: { type: array, items: { $ref: '#/components/schemas/Answer' } }
+    Inspection:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { type: integer }
+        dueDate: { type: string, format: date, nullable: true }
+        notes: { type: string }
+        score: { type: integer, nullable: true, description: Procent de răspunsuri conforme }
+        criticalIssues: { type: integer, nullable: true }
+        reviewReason: { type: string, nullable: true }
+        template: { $ref: '#/components/schemas/Template' }
+        site: { $ref: '#/components/schemas/Site' }
+        inspector: { type: object, properties: { id: { type: integer }, name: { type: string } } }
+        answers: { type: array, items: { $ref: '#/components/schemas/Answer' } }
+        photos: { type: array, items: { type: object } }
+    Operation:
+      type: object
+      required: [operationId, type, inspectionId]
+      properties:
+        operationId: { type: string, format: uuid, description: Generat o singură dată și păstrat la retransmitere }
+        type: { type: string, enum: [CREATE_INSPECTION, SAVE_DRAFT, SUBMIT] }
+        inspectionId: { type: string, format: uuid }
+        baseVersion: { type: integer, default: 0 }
+        occurredAt: { type: string, format: date-time }
+        payload:
+          type: object
+          description: 'CREATE_INSPECTION: templateId, siteId, dueDate. SAVE_DRAFT: notes, answers. SUBMIT: gol.'
+paths:
+  /health:
+    get: { tags: [Administrare], summary: Starea serverului, security: [], responses: { 200: { description: OK } } }
+  /auth/login:
+    post:
+      tags: [Autentificare]
+      summary: Autentificare
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } }
+            example: { email: inspector1@exemplu.ro, password: Inspectii2026! }
+      responses: { 200: { description: 'token și user' }, 401: { $ref: '#/components/responses/Error' }, 429: { $ref: '#/components/responses/Error' } }
+  /auth/me:
+    get: { tags: [Autentificare], summary: Utilizatorul curent, responses: { 200: { description: OK }, 401: { $ref: '#/components/responses/Error' } } }
+  /inspections:
+    get:
+      tags: [Inspecții]
+      summary: Listă filtrată, ordonată și paginată (inspectorul le vede doar pe ale lui)
+      parameters:
+        - { name: status, in: query, description: Una sau mai multe stări separate prin virgulă, schema: { type: string } }
+        - { name: inspectorId, in: query, schema: { type: integer } }
+        - { name: siteId, in: query, schema: { type: integer } }
+        - { name: templateId, in: query, schema: { type: integer } }
+        - { name: dueFrom, in: query, schema: { type: string, format: date } }
+        - { name: dueTo, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, description: Caută în numele locației, schema: { type: string } }
+        - { name: sort, in: query, description: 'dueDate, updatedAt, createdAt, status, score; „-” pentru descrescător', schema: { type: string, default: dueDate } }
+        - { name: limit, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses: { 200: { description: 'items, total, limit, offset; antetele X-Total-Count și Link' }, 400: { $ref: '#/components/responses/Error' } }
+    post:
+      tags: [Inspecții]
+      summary: Managerul asignează; inspectorul își creează o inspecție proprie
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId, siteId]
+              properties:
+                id: { type: string, format: uuid, description: Opțional }
+                templateId: { type: integer }
+                siteId: { type: integer }
+                inspectorId: { type: integer, description: Obligatoriu pentru manager }
+                dueDate: { type: string, format: date }
+      responses: { 201: { $ref: '#/components/responses/Inspection' }, 200: { description: Exista deja aceeași inspecție }, 400: { $ref: '#/components/responses/Error' } }
+  /inspections/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { tags: [Inspecții], summary: Detaliu, responses: { 200: { $ref: '#/components/responses/Inspection' }, 404: { $ref: '#/components/responses/Error' } } }
+    patch:
+      tags: [Inspecții]
+      summary: Salvează draftul (inspector)
+      parameters: [{ $ref: '#/components/parameters/device' }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Draft' } } } }
+      responses: { 200: { $ref: '#/components/responses/Inspection' }, 409: { $ref: '#/components/responses/Error' } }
+  /inspections/{id}/transitions:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      tags: [Inspecții]
+      summary: Schimbă starea
+      description: submit (inspector); approve, reject, cancel (manager). reason este obligatoriu la reject și cancel.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, baseVersion]
+              properties: { action: { type: string, enum: [submit, approve, reject, cancel] }, baseVersion: { type: integer }, reason: { type: string } }
+      responses: { 200: { $ref: '#/components/responses/Inspection' }, 403: { $ref: '#/components/responses/Error' }, 409: { $ref: '#/components/responses/Error' }, 422: { $ref: '#/components/responses/Error' } }
+  /inspections/{id}/assignment:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    patch:
+      tags: [Inspecții]
+      summary: Realocă o inspecție neîncepută (manager)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [baseVersion], properties: { baseVersion: { type: integer }, inspectorId: { type: integer }, dueDate: { type: string, format: date, nullable: true } } }
+      responses: { 200: { $ref: '#/components/responses/Inspection' }, 409: { $ref: '#/components/responses/Error' } }
+  /inspections/{id}/history:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { tags: [Inspecții], summary: Istoricul modificărilor, responses: { 200: { description: Un eveniment pentru fiecare versiune } } }
+  /inspections/{id}/photos/{photoId}:
+    parameters: [{ $ref: '#/components/parameters/id' }, { $ref: '#/components/parameters/photoId' }]
+    get: { tags: [Inspecții], summary: Descarcă fotografia, responses: { 200: { description: Imaginea }, 404: { $ref: '#/components/responses/Error' } } }
+    put:
+      tags: [Inspecții]
+      summary: Încarcă o fotografie (JPEG, PNG sau WebP, cel mult 2 MB). Retransmiterea este sigură.
+      parameters:
+        - { $ref: '#/components/parameters/device' }
+        - { name: itemId, in: query, description: Întrebarea la care se referă, schema: { type: integer } }
+      requestBody: { content: { 'image/*': { schema: { type: string, format: binary } } } }
+      responses: { 201: { description: Salvată }, 200: { description: Era deja salvată }, 413: { $ref: '#/components/responses/Error' }, 415: { $ref: '#/components/responses/Error' } }
+    delete: { tags: [Inspecții], summary: Șterge fotografia, responses: { 204: { description: Ștearsă } } }
+  /sync/snapshot:
+    get: { tags: [Offline], summary: 'Datele de lucru pentru offline: inspecții proprii nefinalizate, șabloane, locații', responses: { 200: { description: 'generatedAt, inspections, templates, sites' } } }
+  /sync:
+    post:
+      tags: [Offline]
+      summary: Trimite coada de operații (1-50, în ordine)
+      description: |
+        Răspunsul are codul 200 și câte un rezultat pentru fiecare operație: `APPLIED`, `CONFLICT`, `REJECTED` sau `SKIPPED`.
+        `duplicate: true` înseamnă că operația fusese deja procesată. `inspections` conține starea finală de pe server.
+      parameters: [{ $ref: '#/components/parameters/device' }]
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [operations], properties: { operations: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/Operation' } } } }
+      responses: { 200: { description: 'results și inspections' }, 400: { $ref: '#/components/responses/Error' } }
+  /inspections/{id}/delivery:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get: { tags: [Registru extern], summary: Starea livrării (manager), responses: { 200: { description: 'PENDING, SENDING, DELIVERED sau FAILED' }, 404: { $ref: '#/components/responses/Error' } } }
+  /inspections/{id}/delivery/retries:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post: { tags: [Registru extern], summary: Reia o livrare eșuată (manager), responses: { 202: { description: Reprogramată }, 409: { $ref: '#/components/responses/Error' } } }
+  /reports/summary:
+    get:
+      tags: [Administrare]
+      summary: Raportul central (manager)
+      parameters:
+        - { name: from, in: query, description: Termen de la, schema: { type: string, format: date } }
+        - { name: to, in: query, description: Termen până la, schema: { type: string, format: date } }
+      responses: { 200: { description: 'total, overdue, byStatus, byInspector, byTemplate, deliveries' } }
+  /templates:
+    get: { tags: [Administrare], summary: Șabloane, responses: { 200: { description: OK } } }
+    post:
+      tags: [Administrare]
+      summary: Creează un șablon (manager)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } } }
+      responses: { 201: { description: Creat }, 400: { $ref: '#/components/responses/Error' } }
+  /templates/{id}:
+    parameters: [{ $ref: '#/components/parameters/numericId' }]
+    get: { tags: [Administrare], summary: Detaliu, responses: { 200: { description: OK } } }
+    put:
+      tags: [Administrare]
+      summary: Înlocuiește un șablon nefolosit (manager)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Template' } } } }
+      responses: { 200: { description: OK }, 409: { $ref: '#/components/responses/Error' } }
+    patch:
+      tags: [Administrare]
+      summary: Activează sau dezactivează (manager)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { active: { type: boolean } } } } } }
+      responses: { 200: { description: OK } }
+  /sites:
+    get: { tags: [Administrare], summary: Locații, responses: { 200: { description: OK } } }
+    post:
+      tags: [Administrare]
+      summary: Creează o locație (manager)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
+      responses: { 201: { description: Creată } }
+  /sites/{id}:
+    parameters: [{ $ref: '#/components/parameters/numericId' }]
+    get: { tags: [Administrare], summary: Detaliu, responses: { 200: { description: OK } } }
+    put:
+      tags: [Administrare]
+      summary: Modifică (manager)
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } }
+      responses: { 200: { description: OK } }
+    delete: { tags: [Administrare], summary: Șterge o locație nefolosită (manager), responses: { 204: { description: Ștearsă }, 409: { $ref: '#/components/responses/Error' } } }
+  /users:
+    get: { tags: [Administrare], summary: Utilizatori (manager), responses: { 200: { description: OK } } }
+    post:
+      tags: [Administrare]
+      summary: Creează un utilizator (manager)
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, required: [name, email, password, role], properties: { name: { type: string }, email: { type: string }, password: { type: string, minLength: 10 }, role: { type: string, enum: [INSPECTOR, MANAGER] } } }
+      responses: { 201: { description: Creat }, 409: { $ref: '#/components/responses/Error' } }
+  /users/{id}:
+    parameters: [{ $ref: '#/components/parameters/numericId' }]
+    patch:
+      tags: [Administrare]
+      summary: Activează sau dezactivează contul (manager)
+      requestBody: { content: { application/json: { schema: { type: object, properties: { active: { type: boolean } } } } } }
+      responses: { 200: { description: OK } }
